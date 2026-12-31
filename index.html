@@ -1438,8 +1438,16 @@ function importOrders(input,source){
           // 先取得實際範圍
           const ref=ws['!ref']||'A1';
           const range=XLSX.utils.decode_range(ref);
-          // 強制擴展到更多行
-          range.e.r=Math.max(range.e.r, 20);
+          // 賣貨便匯出檔的範圍宣告常常是錯的（例如只寫 A1:AMO3），
+          // 所以改為掃描實際有內容的儲存格，取真正的最後一列／最後一欄
+          let maxR=range.e.r,maxC=range.e.c;
+          Object.keys(ws).forEach(k=>{
+            if(k[0]==='!')return;
+            const c=XLSX.utils.decode_cell(k);
+            if(c.r>maxR)maxR=c.r;
+            if(c.c>maxC)maxC=c.c;
+          });
+          range.e.r=maxR;range.e.c=maxC;
           ws['!ref']=XLSX.utils.encode_range(range);
           const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',blankrows:true});
           // 找含「訂單編號」的表頭行
@@ -1557,7 +1565,7 @@ function oeImpSelChange(oi,ii,val){
   const totalEl2=document.getElementById(`imp-total2-${oi}`);
   if(totalEl2)totalEl2.textContent=fmt(o.total);
 }
-function fmtDate(str){if(!str)return today();const d=new Date(str);if(!isNaN(d))return d.toISOString().slice(0,10);const m=str.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');return today();}
+function fmtDate(str){if(!str)return today();const m0=String(str).match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);if(m0)return m0[1]+'-'+m0[2].padStart(2,'0')+'-'+m0[3].padStart(2,'0');const d=new Date(str);if(!isNaN(d))return d.toISOString().slice(0,10);const m=str.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');return today();}
 function matchProd(name,sku){const kw=name.toLowerCase().replace(/\s/g,'');let best=null,bestScore=0;db.products.filter(p=>!p.archived).forEach(p=>{const pn=p.name.toLowerCase().replace(/\s/g,'');let score=0;if(pn===kw)score=100;else if(pn.includes(kw)||kw.includes(pn))score=70;else{let m=0;for(let c of kw)if(pn.includes(c))m++;score=Math.round(m/kw.length*50);}if(score>bestScore){bestScore=score;best=p;}});if(!best||bestScore<30)return null;let mSku=null;if(sku&&best.skus&&best.skus.length){const sk=sku.toLowerCase().replace(/\s/g,'');mSku=best.skus.find(s=>s.name.toLowerCase().replace(/\s/g,'').includes(sk)||sk.includes(s.name.toLowerCase().replace(/\s/g,'')));}return{prod:best,sku:mSku,score:bestScore};}
 function showImportPrev(){
   const tbody=document.getElementById('import-preview-body');let matchC=0,noMatchC=0,dupC=0;
